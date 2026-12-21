@@ -183,10 +183,6 @@ list(APPEND OPENVDB_CORE_DEPENDENT_LIBS TBB::tbb)
 # that zlib headers/libs are not also in the same location e.g.
 # /usr/local
 
-if(USE_ZLIB)
-  list(APPEND OPENVDB_CORE_DEPENDENT_LIBS ZLIB::ZLIB)
-endif()
-
 set(OPENVDB_CORE_PRIVATE_DEPENDENT_LIBS "")
 if(USE_BLOSC OR USE_ZLIB)
   list(APPEND OPENVDB_CORE_PRIVATE_DEPENDENT_LIBS ZLIB::ZLIB)

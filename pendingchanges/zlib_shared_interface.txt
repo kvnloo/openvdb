@@ -1,0 +1,6 @@
+OpenVDB:
+  Build:
+  - Fixed find_package(OpenVDB) failing with a missing ZLIB::ZLIB target when
+    only the shared core library is installed (OPENVDB_CORE_STATIC=OFF). Zlib
+    is a private dependency, so it is no longer part of the link interface of
+    the shared library.
