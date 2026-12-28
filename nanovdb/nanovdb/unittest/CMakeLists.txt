@@ -65,6 +65,52 @@ if(NANOVDB_USE_CUDA)
   target_link_libraries(nanovdb_cuda_header_check PRIVATE nanovdb)
 endif()
 
+# Verify that every PNanoVDB lookup table sized [PNANOVDB_GRID_TYPE_CAP]
+# explicitly initializes all PNANOVDB_GRID_TYPE_CAP entries. C and C++ accept
+# short array initializers and zero-fill the tail, whereas HLSL and GLSL
+# require the full element count; dropping the explicit bound in a generated
+# copy lets the C++ compiler check every table's initializer count.
+set(NANOVDB_PNANOVDB_CHECK_DIR "${CMAKE_CURRENT_BINARY_DIR}/pnanovdb_table_check")
+set(NANOVDB_PNANOVDB_CHECK_HEADER "${NANOVDB_PNANOVDB_CHECK_DIR}/PNanoVDB.h")
+set(NANOVDB_PNANOVDB_CHECK_GEN "${NANOVDB_PNANOVDB_CHECK_DIR}/gen.cmake")
+set(NANOVDB_PNANOVDB_CHECK_SRC "${NANOVDB_PNANOVDB_CHECK_DIR}/check.cc")
+file(MAKE_DIRECTORY "${NANOVDB_PNANOVDB_CHECK_DIR}")
+file(CONFIGURE OUTPUT "${NANOVDB_PNANOVDB_CHECK_GEN}" CONTENT [=[
+file(READ "@CMAKE_CURRENT_SOURCE_DIR@/../PNanoVDB.h" _content)
+string(REPLACE "[PNANOVDB_GRID_TYPE_CAP]" "[]" _patched "${_content}")
+if(_content STREQUAL _patched)
+  message(FATAL_ERROR "No [PNANOVDB_GRID_TYPE_CAP] tables found in PNanoVDB.h")
+endif()
+file(WRITE "@NANOVDB_PNANOVDB_CHECK_HEADER@" "${_patched}")
+]=] @ONLY)
+add_custom_command(
+  OUTPUT "${NANOVDB_PNANOVDB_CHECK_HEADER}"
+  COMMAND "${CMAKE_COMMAND}" -P "${NANOVDB_PNANOVDB_CHECK_GEN}"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../PNanoVDB.h" "${NANOVDB_PNANOVDB_CHECK_GEN}"
+  COMMENT "Generating unsized-table PNanoVDB.h for initializer count check"
+  VERBATIM)
+file(CONFIGURE OUTPUT "${NANOVDB_PNANOVDB_CHECK_SRC}" CONTENT [=[
+#define PNANOVDB_C
+#include "PNanoVDB.h"
+
+#define NANOVDB_CHECK_TABLE_COUNT(tbl) \
+    static_assert(sizeof(tbl) / sizeof((tbl)[0]) == PNANOVDB_GRID_TYPE_CAP, \
+        #tbl " must explicitly initialize PNANOVDB_GRID_TYPE_CAP entries")
+
+NANOVDB_CHECK_TABLE_COUNT(pnanovdb_grid_type_value_strides_bits);
+NANOVDB_CHECK_TABLE_COUNT(pnanovdb_grid_type_table_strides_bits);
+NANOVDB_CHECK_TABLE_COUNT(pnanovdb_grid_type_minmax_strides_bits);
+NANOVDB_CHECK_TABLE_COUNT(pnanovdb_grid_type_minmax_aligns_bits);
+NANOVDB_CHECK_TABLE_COUNT(pnanovdb_grid_type_stat_strides_bits);
+NANOVDB_CHECK_TABLE_COUNT(pnanovdb_grid_type_leaf_type);
+NANOVDB_CHECK_TABLE_COUNT(pnanovdb_grid_type_constants);
+]=] @ONLY)
+add_library(nanovdb_pnanovdb_table_check OBJECT
+  "${NANOVDB_PNANOVDB_CHECK_SRC}"
+  "${NANOVDB_PNANOVDB_CHECK_HEADER}")
+target_include_directories(nanovdb_pnanovdb_table_check PRIVATE "${NANOVDB_PNANOVDB_CHECK_DIR}")
+target_link_libraries(nanovdb_pnanovdb_table_check PRIVATE nanovdb)
+
 # TODO: Benchmark should probably not require gtest.
 if(NOT TARGET GTest::GTest)
   message(WARNING " - GTest required to build unittests. Skipping.")
@@ -78,6 +124,7 @@ target_link_libraries(nanovdb_test_nanovdb PRIVATE nanovdb GTest::GTest GTest::M
 # Layout tests use offsetof on compressed leaf types that are not standard-layout.
 target_compile_options(nanovdb_test_nanovdb PRIVATE
   "$<$<COMPILE_LANG_AND_ID:CXX,Clang,AppleClang>:-Wno-invalid-offsetof>")
+add_dependencies(nanovdb_test_nanovdb nanovdb_pnanovdb_table_check)
 add_test(nanovdb_unit_test nanovdb_test_nanovdb)
 
 if(NANOVDB_USE_BLOSC)

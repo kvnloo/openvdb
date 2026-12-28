@@ -6180,6 +6180,26 @@ TEST_F(TestNanoVDB, PNanoVDB_Basic)
     EXPECT_EQ(NANOVDB_OFFSETOF(pnanovdb_map_t, taperd),  PNANOVDB_MAP_OFF_TAPERD);
 
     EXPECT_TRUE(validate_strides(printf));// checks strides and prints out new ones if they have changed
+
+    EXPECT_LE(PNANOVDB_GRID_TYPE_END, PNANOVDB_GRID_TYPE_CAP);
+    EXPECT_EQ(sizeof(pnanovdb_grid_type_value_strides_bits) / sizeof(pnanovdb_grid_type_value_strides_bits[0]), static_cast<size_t>(PNANOVDB_GRID_TYPE_CAP));
+    EXPECT_EQ(sizeof(pnanovdb_grid_type_table_strides_bits) / sizeof(pnanovdb_grid_type_table_strides_bits[0]), static_cast<size_t>(PNANOVDB_GRID_TYPE_CAP));
+    EXPECT_EQ(sizeof(pnanovdb_grid_type_minmax_strides_bits) / sizeof(pnanovdb_grid_type_minmax_strides_bits[0]), static_cast<size_t>(PNANOVDB_GRID_TYPE_CAP));
+    EXPECT_EQ(sizeof(pnanovdb_grid_type_minmax_aligns_bits) / sizeof(pnanovdb_grid_type_minmax_aligns_bits[0]), static_cast<size_t>(PNANOVDB_GRID_TYPE_CAP));
+    EXPECT_EQ(sizeof(pnanovdb_grid_type_stat_strides_bits) / sizeof(pnanovdb_grid_type_stat_strides_bits[0]), static_cast<size_t>(PNANOVDB_GRID_TYPE_CAP));
+    EXPECT_EQ(sizeof(pnanovdb_grid_type_leaf_type) / sizeof(pnanovdb_grid_type_leaf_type[0]), static_cast<size_t>(PNANOVDB_GRID_TYPE_CAP));
+    EXPECT_EQ(sizeof(pnanovdb_grid_type_constants) / sizeof(pnanovdb_grid_type_constants[0]), static_cast<size_t>(PNANOVDB_GRID_TYPE_CAP));
+
+    const pnanovdb_grid_type_constants_t zero_constants = {};
+    for (pnanovdb_uint32_t idx = PNANOVDB_GRID_TYPE_END + 1u; idx < PNANOVDB_GRID_TYPE_CAP; ++idx) {
+        EXPECT_EQ(pnanovdb_grid_type_value_strides_bits[idx], 0u);
+        EXPECT_EQ(pnanovdb_grid_type_table_strides_bits[idx], 0u);
+        EXPECT_EQ(pnanovdb_grid_type_minmax_strides_bits[idx], 0u);
+        EXPECT_EQ(pnanovdb_grid_type_minmax_aligns_bits[idx], 0u);
+        EXPECT_EQ(pnanovdb_grid_type_stat_strides_bits[idx], 0u);
+        EXPECT_EQ(pnanovdb_grid_type_leaf_type[idx], 0u);
+        EXPECT_EQ(memcmp(&pnanovdb_grid_type_constants[idx], &zero_constants, sizeof(zero_constants)), 0);
+    }
 }// PNanoVDB_Basic
 
 template <typename ValueT>
